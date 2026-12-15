@@ -49,9 +49,8 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);font-si
   <p>This free browser extension hides posts, replies, reposts and likes from AI reply bots on X, so the threads you read are written by people again.</p>
   <div class="buttons">
     <a class="button" id="chrome" href="https://chromewebstore.google.com/detail/lkdinmikhjblbnkgimophmiphciffgdh">Add to Chrome</a>
-    <a class="button secondary" href="#manual">Install on Firefox</a>
+    <a class="button" id="firefox" href="https://addons.mozilla.org/firefox/addon/hide-ai-replies/">Add to Firefox</a>
   </div>
-  <p class="note" id="status">The Firefox Add-ons listing is still in review, so on Firefox you can install it by hand for now, as described below.</p>
 </header>
 
 <h2>How it works</h2>
@@ -65,7 +64,6 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);font-si
   <li>Open <code>chrome://extensions</code> and turn on <strong>Developer mode</strong> in the top right corner.</li>
   <li>Click <strong>Load unpacked</strong> and choose the unzipped folder, then reload x.com.</li>
 </ol>
-<p><strong>Firefox:</strong> Firefox only keeps unsigned extensions until it restarts, so installing it for good will have to wait for the Firefox Add-ons review. To try it before then, open <code>about:debugging#/runtime/this-firefox</code>, click <strong>Load Temporary Add-on</strong> and pick the <code>manifest.json</code> file inside the unzipped folder.</p>
 
 <h2 id="privacy">Privacy</h2>
 <p>The extension collects nothing and sends nothing anywhere. The only request it makes is to download the public list of usernames, and everything else happens inside your browser.</p>
