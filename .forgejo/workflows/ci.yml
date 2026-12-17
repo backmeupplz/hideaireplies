@@ -7,15 +7,27 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # Pushes to main and PRs by backmeupplz or radiant on linux-fast (ci-fleet: the home PC first), other PRs on Hetzner
+    runs-on: ${{ (github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","radiant"]'), github.event.pull_request.user.login)) && 'linux-fast' || 'ubuntu-24.04' }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      # The job image's Node 24 (/opt/acttoolcache) is on PATH already; setup-node would fetch the newest 24.x and
+      # copy it into an empty tool cache instead (about 3 min on the CI machines), so run it only without one
+      - id: node
+        run: node -v | grep -q '^v24\.' && echo have=1 >> "$GITHUB_OUTPUT" || true
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.node.outputs.have != '1'
         with:
           node-version: '24'
       - run: node test.mjs
+      # npx installs web-ext into ~/.npm on every run otherwise; pushes to main seed it for PRs (the runner keeps a
+      # PR's cache writes to that PR)
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.npm
+          key: npm-web-ext-10.8.0-${{ runner.os }}
       # Mozilla's add-on validator, the same checks AMO runs on upload
       - run: npx --yes web-ext@10.8.0 lint --source-dir extension --self-hosted=false
