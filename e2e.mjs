@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
 const ext = new URL('extension', import.meta.url).pathname
-const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`] })
+const ctx = await chromium.launchPersistentContext('', { channel: 'chromium', locale: 'en-US', args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`] })
 try {
   const worker = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker'))
   let names = []
@@ -15,16 +15,18 @@ try {
   assert.ok(names.length > 1000, `list downloaded (${names.length})`)
   assert.ok(names.includes('eliadele') && !names.includes('levelsio'))
 
-  // eliadele and piercelilholt are on the list; levelsio and dannypostma are not.
+  // eliadele and another listed account are on the list (the list changes, so take one from it); levelsio and
+  // dannypostma are not.
+  const other = names.find((n) => n !== 'eliadele')
   const av = (h) => `<div data-testid="UserAvatar-Container-${h}"></div>`
   const tweet = (h, inner = '') => `<article data-testid="tweet">${av(h)}${inner}</article>`
   const cells = {
     human: tweet('levelsio'),
     bot: tweet('EliaDeLe'),
     quotesBot: tweet('levelsio', tweet('eliadele')),
-    botRepost: `<article data-testid="tweet"><a href="/PierceLilholt"><span data-testid="socialContext">reposted</span></a>${av('levelsio')}</article>`,
+    botRepost: `<article data-testid="tweet"><a href="/${other.toUpperCase()}"><span data-testid="socialContext">reposted</span></a>${av('levelsio')}</article>`,
     userRow: `<div data-testid="UserCell">${av('eliadele')}</div>`,
-    allBotsLiked: `<article data-testid="notification">${av('eliadele')}${av('piercelilholt')}</article>`,
+    allBotsLiked: `<article data-testid="notification">${av('eliadele')}${av(other)}</article>`,
     mixedLiked: `<article data-testid="notification">${av('eliadele')}${av('dannypostma')}</article>`,
     notAPost: `<div>${av('eliadele')}</div>`,
   }
@@ -45,6 +47,29 @@ try {
   await page.goto('https://x.com/eliadele')
   await page.waitForTimeout(500)
   assert.deepEqual(await hidden(), ['botRepost'])
+
+  // The popup: the list's size and an always-visible Send feedback link. Headless Chromium has no mail handler, so
+  // the click leaves the popup where it is and the Copy offer copies the address and details.
+  const popup = await ctx.newPage()
+  await popup.goto(new URL('popup.html', worker.url()).href)
+  await popup.getByText(/^Hiding [\d,.\s]+ accounts/).waitFor()
+  const href = await popup.getAttribute('#feedback', 'href')
+  const mail = new URL(href)
+  assert.equal(mail.pathname, 'support@borodutch.com')
+  const { version } = await worker.evaluate(() => chrome.runtime.getManifest())
+  assert.equal(mail.searchParams.get('subject'), `Hide AI Replies feedback (Extension ${version})`)
+  assert.match(mail.searchParams.get('body'), new RegExp(`^\r\n\r\n--\r\nApp: Hide AI Replies Extension ${version}\r\nSystem: Chrome \\d+ on \\w+\r\nLanguage: [\\w-]+\r\n$`))
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
+  if (process.env.SHOTS) await popup.locator('body').screenshot({ path: `${process.env.SHOTS}/popup-open.png` })
+  await popup.click('#feedback')
+  await popup.getByRole('button', { name: 'Copy' }).click()
+  await popup.getByText('Copied. Paste it into an email to support@borodutch.com.').waitFor()
+  const copied = await popup.evaluate(() => navigator.clipboard.readText())
+  assert.match(copied, new RegExp(`^To: support@borodutch.com\nSubject: Hide AI Replies feedback \\(Extension ${version}\\)\n\nApp: `))
+  // Reopened after the mail app took focus and closed it, the popup offers Copy again.
+  await popup.reload()
+  await popup.getByRole('button', { name: 'Copy' }).waitFor()
+  if (process.env.SHOTS) await popup.locator('body').screenshot({ path: `${process.env.SHOTS}/popup.png` })
   console.log('ok')
 } finally {
   await ctx.close()
